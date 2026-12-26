@@ -1,0 +1,5 @@
+## Run
+Open `main.ipynb` in VS Code or Jupyter, select your Python kernel and click **Run All**.
+
+The notebook tests a known order, an unknown order and a two-tool question.
+It prints each raw API response, each tool call and the final answer.
