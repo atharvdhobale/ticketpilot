@@ -1,0 +1,86 @@
+[
+  {
+    "id": "T01",
+    "subject": "Refund for damaged mug",
+    "body": "My order A123 arrived broken. I want a refund.",
+    "customer_email": "user1@example.com",
+    "order_id": "A123"
+  },
+  {
+    "id": "T02",
+    "subject": "Where is my package?",
+    "body": "Order B456 has not arrived yet. Can you check the shipping?",
+    "customer_email": "user2@example.com",
+    "order_id": "B456"
+  },
+  {
+    "id": "T03",
+    "subject": "Charged twice",
+    "body": "I see two charges on my card for order C789.",
+    "customer_email": "user3@example.com",
+    "order_id": "C789"
+  },
+  {
+    "id": "T04",
+    "subject": "App crashes at checkout",
+    "body": "The app crashes with an error when I tap Pay.",
+    "customer_email": "user4@example.com",
+    "order_id": null
+  },
+  {
+    "id": "T05",
+    "subject": "Refund request",
+    "body": "Please refund order D111, I no longer need it.",
+    "customer_email": "user5@example.com",
+    "order_id": "D111"
+  },
+  {
+    "id": "T06",
+    "subject": "Late delivery",
+    "body": "Tracking for E222 has not moved in a week.",
+    "customer_email": "user6@example.com",
+    "order_id": "E222"
+  },
+  {
+    "id": "T07",
+    "subject": "Invoice needed",
+    "body": "Can you send me the invoice for order A123?",
+    "customer_email": "user7@example.com",
+    "order_id": "A123"
+  },
+  {
+    "id": "T08",
+    "subject": "Password reset bug",
+    "body": "The reset link gives an error page.",
+    "customer_email": "user8@example.com",
+    "order_id": null
+  },
+  {
+    "id": "T09",
+    "subject": "Do you ship abroad?",
+    "body": "Do you deliver to Germany?",
+    "customer_email": "user9@example.com",
+    "order_id": null
+  },
+  {
+    "id": "T10",
+    "subject": "Wrong item",
+    "body": "I received the wrong colour in order B456 and want my money back.",
+    "customer_email": "user10@example.com",
+    "order_id": "B456"
+  },
+  {
+    "id": "T11",
+    "subject": "Unknown order",
+    "body": "Refund order Z999 please.",
+    "customer_email": "user11@example.com",
+    "order_id": "Z999"
+  },
+  {
+    "id": "T12",
+    "subject": "??? help",
+    "body": "It did the thing again, not the other thing. Check it, then check again until you are sure.",
+    "customer_email": "user12@example.com",
+    "order_id": null
+  }
+]
