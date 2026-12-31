@@ -1,0 +1,2 @@
+Escalation Policy
+Escalate to a human agent when: the order cannot be found, the refund amount exceeds Rs. 5000, the customer mentions legal action or payment fraud, or the question is not covered by any policy.

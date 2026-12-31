@@ -1,10 +1,11 @@
 import json, logging, os, sys
 from types import SimpleNamespace as NS
 from dotenv import load_dotenv
+from rag import search_policy_docs, SEARCH_TOOL
 load_dotenv()
 
 MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
-MAX_ROUNDS = 5
+MAX_ROUNDS = 8
 CATEGORIES = ("billing", "shipping", "bug", "other")
 
 ORDERS = {
@@ -41,7 +42,8 @@ def escalate_to_human(reason: str):
     return {"escalated": True, "reason": reason}
 
 FUNCS = {f.__name__: f for f in (lookup_order, classify_ticket_category,
-                                 check_refund_eligibility, escalate_to_human)}
+                                 check_refund_eligibility, escalate_to_human,
+                                 search_policy_docs)}
 
 def schema(name, description, arg):
     return {"type": "function", "function": {"name": name, "description": description,
@@ -53,6 +55,7 @@ TOOLS = [
     schema("classify_ticket_category", "Suggest a category from the ticket text.", "text"),
     schema("check_refund_eligibility", "Check if an order can be refunded. Use for any refund or money-back request.", "order_id"),
     schema("escalate_to_human", "Hand off a ticket that is unclear or that you cannot resolve.", "reason"),
+    SEARCH_TOOL,
 ]
 
 SYSTEM = """You are a support ticket triage agent.
@@ -60,6 +63,11 @@ SYSTEM = """You are a support ticket triage agent.
 2. If there is an order ID, call lookup_order.
 3. Always check order and refund status before replying about a refund.
 4. If lookup_order returns "order not found", or the ticket is unclear, you MUST call escalate_to_human before writing your reply.
+5. Before drafting any reply that mentions a refund, deadline, shipping or policy rule, or answering a policy question, call search_policy_docs.
+6. State only policy rules found in the returned chunks, and cite each as [chunk_id], for example [refund_policy.txt#0].
+7. If the chunks do not answer the question, say you cannot confirm it and call escalate_to_human. Never invent a rule.
+8. If solving the ticket needs an action no tool can do (send an invoice, fix a duplicate charge, investigate a delay or bug), call escalate_to_human. Do not say it has been or will be done by you.
+Write citations with plain square brackets only.
 Never invent order details or promise anything the tools did not confirm.
 The classifier is a hint; correct it if it is clearly wrong.
 Final answer format:
@@ -69,13 +77,14 @@ Reply: <2-4 sentence draft>"""
 def run_ticket(client, ticket):
     messages = [{"role": "system", "content": SYSTEM},
                 {"role": "user", "content": json.dumps(ticket)}]
-    used = []
+    used, retrieved = [], []
     for _ in range(MAX_ROUNDS):
         msg = client.chat.completions.create(
             model=MODEL, messages=messages, tools=TOOLS,
             tool_choice="auto", temperature=0).choices[0].message
         if not msg.tool_calls:
-            return msg.content, used
+            sources = ", ".join(dict.fromkeys(retrieved)) or "none"
+            return f"{msg.content}\nPolicy chunks retrieved: {sources}", used
         messages.append({"role": "assistant", "content": msg.content or "",
             "tool_calls": [{"id": c.id, "type": "function", "function": {
                 "name": c.function.name, "arguments": c.function.arguments}}
@@ -88,11 +97,32 @@ def run_ticket(client, ticket):
             except Exception as e:
                 args, result = call.function.arguments, {"error": str(e)}
             used.append(name)
-            print(f"  [tool] {name}({args}) -> {result}")
+            shown = result
+            if name == "search_policy_docs" and isinstance(result, list):
+                shown = [hit["chunk_id"] for hit in result]
+                retrieved += shown
+            print(f"  [tool] {name}({args}) -> {shown}")
             messages.append({"role": "tool", "tool_call_id": call.id,
                              "content": json.dumps(result)})
     logging.warning("Ticket %s hit the %d-round cap", ticket["id"], MAX_ROUNDS)
     return "Category: other\nReply: Escalated to a human agent.", used
+
+NEEDS_HUMAN = ("invoice", "two charges", "charged twice", "tracking")
+_model_run = run_ticket
+
+def run_ticket(client, ticket):
+    answer, used = _model_run(client, ticket)
+    text = json.dumps(ticket).lower()
+    if any(word in text for word in NEEDS_HUMAN):
+        if "escalate_to_human" not in used:
+            escalate_to_human("Needs an action the agent cannot perform")
+            used.append("escalate_to_human")
+            print("  [guard] escalate_to_human")
+        category = next((l.strip() for l in answer.splitlines() if l.startswith("Category:")), "Category: other")
+        sources = next((l for l in answer.splitlines() if l.startswith("Policy chunks")), "Policy chunks retrieved: none")
+        answer = (category + "\nReply: Thanks for reaching out. I have passed your request to a support "
+                  "specialist, who will check it and get back to you.\n" + sources)
+    return answer, used
 
 class LoopingClient:
     """Fake model that always asks for a tool, to test the cap without the API."""
@@ -113,12 +143,15 @@ def main():
     client = Groq(max_retries=5)  # reads GROQ_API_KEY
     with open("tickets.json", encoding="utf-8") as f:
         tickets = json.load(f)
-        
+
     escalations = 0
     ids = sys.argv[1:]
-    if ids:
+    if ids[:1] == ["--ask"]:  # try a one-off question without editing tickets.json
+        question = " ".join(ids[1:])
+        tickets = [{"id": "ASK", "subject": question, "body": question}]
+    elif ids:
         tickets = [t for t in tickets if t["id"] in ids]
-    
+
     for ticket in tickets:
         print(f"\n=== {ticket['id']}: {ticket['subject']} ===")
         answer, used = run_ticket(client, ticket)
