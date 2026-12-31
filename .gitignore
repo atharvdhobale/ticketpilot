@@ -4,3 +4,6 @@ __pycache__/
 .venv/
 venv/
 embeddings_cache.json
+
+__pycache__/
+week3_output.txt
